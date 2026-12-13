@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "db:init": "tsx src/db/seed.ts",
     "desktop:prepare": "node desktop/prepare.cjs",
-    "desktop:dist": "npm run build && npm run desktop:prepare && electron-builder --win nsis --x64"
+    "desktop:dist": "npm run build && npm run desktop:prepare && electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

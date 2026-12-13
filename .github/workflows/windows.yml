@@ -32,7 +32,7 @@ jobs:
           CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
           if (([bool]$env:CSC_LINK) -ne ([bool]$env:CSC_KEY_PASSWORD)) { throw 'Both signing secrets must be configured together.' }
-          cmd /c "npx electron-builder --win nsis --x64 > installer-build.log 2>&1"
+          cmd /c "npx electron-builder --win nsis --x64 --publish never > installer-build.log 2>&1"
           $buildExitCode = $LASTEXITCODE
           Get-Content installer-build.log | Write-Output
           if ($buildExitCode -ne 0) {
@@ -48,7 +48,14 @@ jobs:
           }
       - name: Smoke test packaged server and embedded database
         shell: pwsh
-        run: ./desktop/smoke-windows.ps1
+        run: |
+          cmd /c "pwsh -NoProfile -File desktop/smoke-windows.ps1 > smoke.log 2>&1"
+          $smokeExitCode = $LASTEXITCODE
+          Get-Content smoke.log | Write-Output
+          if ($smokeExitCode -ne 0) {
+            Get-Content smoke.log -Tail 20 | ForEach-Object { Write-Output "::error::$($_ -replace '%','%25')" }
+            exit $smokeExitCode
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: Algammal-Print-Windows-Installer
