@@ -14,3 +14,5 @@ data/backups/daily/
 
 .tmp-desktop-test/
 next-env.d.ts
+
+.venv/

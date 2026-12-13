@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "db:init": "tsx src/db/seed.ts",
     "desktop:prepare": "node desktop/prepare.cjs",
-    "desktop:dist": "npm run build && npm run desktop:prepare && electron-builder --win portable --x64"
+    "desktop:dist": "npm run build && npm run desktop:prepare && electron-builder --win nsis --x64"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
@@ -71,12 +71,28 @@
     ],
     "win": {
       "target": [
-        "portable"
+        "nsis"
       ],
-      "artifactName": "Algammal-Print-${version}-${arch}.${ext}"
+      "icon": "desktop/assets/app.ico",
+      "artifactName": "Algammal-Print-Setup-${version}-${arch}.${ext}"
     },
     "directories": {
       "output": "dist"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Algammal Print",
+      "installerIcon": "desktop/assets/app.ico",
+      "uninstallerIcon": "desktop/assets/app.ico",
+      "installerHeaderIcon": "desktop/assets/app.ico",
+      "installerHeader": "desktop/assets/installer-header.bmp",
+      "installerSidebar": "desktop/assets/installer-sidebar.bmp",
+      "uninstallerSidebar": "desktop/assets/installer-sidebar.bmp",
+      "deleteAppDataOnUninstall": false
     }
   }
 }
