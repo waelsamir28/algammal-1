@@ -1,0 +1,64 @@
+name: Build Windows installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'arena/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx tsx src/lib/pricing-engine.test.ts
+      - name: Build application
+        run: npm run build
+      - name: Prepare embedded server
+        run: npm run desktop:prepare
+      - name: Package Windows installer
+        shell: pwsh
+        env:
+          CSC_LINK: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if (([bool]$env:CSC_LINK) -ne ([bool]$env:CSC_KEY_PASSWORD)) { throw 'Both signing secrets must be configured together.' }
+          cmd /c "npx electron-builder --win nsis --x64 --publish never > installer-build.log 2>&1"
+          $buildExitCode = $LASTEXITCODE
+          Get-Content installer-build.log | Write-Output
+          if ($buildExitCode -ne 0) {
+            Get-Content installer-build.log -Tail 30 | ForEach-Object { Write-Output "::error::$($_ -replace '%','%25' -replace '\r','%0D' -replace '\n','%0A')" }
+            exit $buildExitCode
+          }
+          if ($env:CSC_LINK) {
+            $installer = Get-ChildItem dist/*Setup*.exe | Select-Object -First 1
+            $signature = Get-AuthenticodeSignature $installer.FullName
+            if ($signature.Status -ne 'Valid') { throw "Installer signature is not valid: $($signature.Status) $($signature.StatusMessage)" }
+          } else {
+            Write-Warning 'No code signing certificate configured; this installer is unsigned.'
+          }
+      - name: Smoke test packaged server and embedded database
+        shell: pwsh
+        run: |
+          cmd /c "pwsh -NoProfile -File desktop/smoke-windows.ps1 > smoke.log 2>&1"
+          $smokeExitCode = $LASTEXITCODE
+          Get-Content smoke.log | Write-Output
+          if ($smokeExitCode -ne 0) {
+            Get-Content smoke.log -Tail 20 | ForEach-Object { Write-Output "::error::$($_ -replace '%','%25')" }
+            exit $smokeExitCode
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Algammal-Print-Windows-Installer
+          path: dist/*Setup*.exe
+          if-no-files-found: error
+          retention-days: 30

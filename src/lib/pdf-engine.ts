@@ -3,7 +3,7 @@ import path from "path";
 import crypto from "crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
-export const DATA_ROOT = path.resolve(process.cwd(), "data");
+export const DATA_ROOT = path.resolve(process.env.ALGAMMAL_DATA_DIR || path.join(process.cwd(), "data"));
 export const DIRS = {
   originals: path.join(DATA_ROOT, "documents", "originals"),
   parts: path.join(DATA_ROOT, "documents", "parts"),

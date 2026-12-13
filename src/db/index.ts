@@ -1,25 +1,13 @@
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { drizzle } from "drizzle-orm/pglite";
+import { PGlite } from "@electric-sql/pglite";
+import path from "path";
+import { mkdirSync } from "fs";
 import * as schema from "./schema";
 
-const databaseUrl = process.env.DATABASE_URL;
-
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL is required");
-}
-
-const globalForDb = globalThis as typeof globalThis & {
-  __arenaNextJsPostgresqlPool?: Pool;
-};
-
-export const pool =
-  globalForDb.__arenaNextJsPostgresqlPool ??
-  new Pool({
-    connectionString: databaseUrl,
-  });
-
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.__arenaNextJsPostgresqlPool = pool;
-}
-
-export const db = drizzle(pool, { schema });
+// One persistent embedded PostgreSQL instance per server process.
+const globalForDb = globalThis as typeof globalThis & { __algammalDb?: PGlite };
+const dataDir = process.env.ALGAMMAL_DATA_DIR || path.resolve(process.cwd(), "data");
+mkdirSync(dataDir, { recursive: true });
+export const client = globalForDb.__algammalDb ?? new PGlite(path.join(dataDir, "database"));
+globalForDb.__algammalDb = client;
+export const db = drizzle(client, { schema });

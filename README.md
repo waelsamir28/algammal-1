@@ -9,7 +9,7 @@
 ## البنية التقنية في هذه البيئة
 تم بناء التطبيق كنظام ويب متكامل (Fullstack) بواجهة عربية كاملة (RTL) مستوحاة من تطبيقات **Windows 11 Fluent** مع دعم الوضع الفاتح والداكن:
 - **Next.js 16 (App Router) + React 19 + TypeScript**
-- **PostgreSQL + Drizzle ORM** (`src/db/schema.ts`, `src/db/index.ts`)
+- **PGlite (PostgreSQL مدمجة ومحلية) + Drizzle ORM** (`src/db/schema.ts`, `src/db/index.ts`)
 - **Tailwind CSS v4** مع خط `Cairo`
 - **محرك PDF (`src/lib/pdf-engine.ts`)**: يعتمد على `pdf-lib` (ترخيص **MIT** يسمح بالاستخدام التجاري بدون إلزام بفتح الكود) للفحص واستخراج عدد الصفحات والتقسيم الآمن والدمج مع حفظ الملف الأصلي وسجل الإصدارات.
 - **محرك التسعير (`src/lib/pricing-engine.ts`)**: حسابات مالية دقيقة بأعداد صحيحة (بالقروش `*_piasters`) بدون `float/double`، وفصل كامل بين صفحات PDF والأوراق الفعلية (مثال: `101 صفحة وجهين = 51 ورقة`)، مع تثبيت لقطة التسعير داخل كل طلب.
@@ -39,8 +39,21 @@ data/
 
 ## أوامر التشغيل والاختبار
 ```bash
-npx drizzle-kit push
-npx tsx src/db/seed.ts
+npm ci
+npm run db:init
 npx tsx src/lib/pricing-engine.test.ts
 npm run build
 ```
+
+
+## نسخة Windows
+
+يبني GitHub Actions ملف تثبيت Windows x64 باسم `Algammal-Print-Setup-...exe`؛ نزّل **Algammal-Print-Windows-Installer** من صفحة تشغيل **Build Windows installer** في Actions، وفك ZIP وشغّل المثبت. يوفر المثبت اختيار مجلد التثبيت والاختصارات والإزالة، ولا يحتاج PostgreSQL أو Node.js منفصلين.
+
+### التوقيع الرقمي
+التوقيع الموثوق يحتاج شهادة Windows Code Signing صالحة مملوكة لصاحب البرنامج. ضع ملف PFX المشفّر بعد تحويله إلى Base64 في GitHub Actions secret باسم `WINDOWS_CERTIFICATE_BASE64`، وكلمة مروره في `WINDOWS_CERTIFICATE_PASSWORD` عبر Settings → Secrets and variables → Actions، ثم أعد تشغيل الـ workflow. لا تضع الشهادة أو كلمة مرورها في المستودع. عند توفر الاثنين سيتحقق الـ workflow من صحة توقيع المثبت؛ عند عدم توفرهما يبني نسخة **غير موقّعة** وقد يحذر SmartScreen. بعض الشهادات تتطلب جهاز USB أو خدمة توقيع سحابية ولا تعمل عبر ملف PFX مباشرة. حتى التوقيع الصحيح لا يضمن اختفاء تحذير SmartScreen فوراً.
+
+### البيانات والنسخ الاحتياطي
+عند أول تشغيل تُنشأ قاعدة بيانات محلية وبيانات تجريبية تلقائياً. تحفظ البيانات وملفات PDF في `%APPDATA%\algammal-print\data` (مجلد بيانات مستخدم Windows)، وليس داخل EXE؛ تحديث البرنامج أو إزالته لا يحذفها. للنسخ الاحتياطي الكامل أغلق البرنامج وانسخ المجلد كله إلى مكان آمن؛ النسخة الموجودة في شاشة النسخ الاحتياطي هي تصدير JSON جزئي ولا تشمل كل البيانات أو ملفات PDF. لا تنسخ قاعدة البيانات أثناء تشغيل البرنامج.
+
+الحسابات والبيانات الأولية **تجريبية**، ويجب تغيير كلمات المرور قبل الاستخدام الفعلي. التطبيق الحالي يفتح لوحة المدير تلقائياً في بعض الحالات، لذلك لا تعتبره نظام حماية لجهاز مشترك. قاعدة البيانات الجديدة مستقلة عن أي PostgreSQL قديمة ولا تنقل بياناتها تلقائياً. لتجهيز المثبت محلياً على Windows: `npm ci` ثم `npm run desktop:dist`، والنتيجة داخل `dist`.

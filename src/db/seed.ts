@@ -1,5 +1,6 @@
 import "dotenv/config";
-import { db, pool } from "./index";
+import { db, client } from "./index";
+import { migrate } from "drizzle-orm/pglite/migrator";
 import {
   users,
   stages,
@@ -37,6 +38,7 @@ import { calculateSheetsPerCopy } from "../lib/pricing-engine";
 
 async function seed() {
   console.log("🌱 Starting ALGAMMAL PRINT seed...");
+  await migrate(db, { migrationsFolder: process.env.ALGAMMAL_MIGRATIONS_DIR || "./drizzle" });
   await ensureDataDirs();
 
   // Check if already seeded (idempotent)
@@ -826,5 +828,5 @@ seed()
     process.exitCode = 1;
   })
   .finally(async () => {
-    await pool.end();
+    await client.close();
   });
