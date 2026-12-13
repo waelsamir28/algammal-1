@@ -1,14 +1,18 @@
 {
-  "name": "nextjs-postgresql-template",
+  "name": "algammal-print",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:init": "tsx src/db/seed.ts",
+    "desktop:prepare": "node desktop/prepare.cjs",
+    "desktop:dist": "npm run build && npm run desktop:prepare && electron-builder --win portable --x64"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@types/bcryptjs": "^2.4.6",
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
@@ -25,16 +29,54 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@fontsource/cairo": "^5.3.1",
     "@tailwindcss/postcss": "4.1.17",
     "@types/node": "22.19.15",
     "@types/pg": "8.18.0",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "drizzle-kit": "0.31.10",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "eslint": "9.39.4",
     "eslint-config-next": "16.4.6",
     "postcss": "8.5.23",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3"
+  },
+  "version": "1.0.0",
+  "main": "desktop/main.cjs",
+  "build": {
+    "appId": "com.algammal.print",
+    "productName": "Algammal Print",
+    "asar": true,
+    "files": [
+      "desktop/main.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": ".next/standalone",
+        "to": "server"
+      },
+      {
+        "from": "drizzle",
+        "to": "drizzle"
+      },
+      {
+        "from": "desktop/init.cjs",
+        "to": "server/init.cjs"
+      }
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "artifactName": "Algammal-Print-${version}-${arch}.${ext}"
+    },
+    "directories": {
+      "output": "dist"
+    }
   }
 }

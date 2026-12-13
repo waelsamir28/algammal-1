@@ -9,7 +9,7 @@
 ## البنية التقنية في هذه البيئة
 تم بناء التطبيق كنظام ويب متكامل (Fullstack) بواجهة عربية كاملة (RTL) مستوحاة من تطبيقات **Windows 11 Fluent** مع دعم الوضع الفاتح والداكن:
 - **Next.js 16 (App Router) + React 19 + TypeScript**
-- **PostgreSQL + Drizzle ORM** (`src/db/schema.ts`, `src/db/index.ts`)
+- **PGlite (PostgreSQL مدمجة ومحلية) + Drizzle ORM** (`src/db/schema.ts`, `src/db/index.ts`)
 - **Tailwind CSS v4** مع خط `Cairo`
 - **محرك PDF (`src/lib/pdf-engine.ts`)**: يعتمد على `pdf-lib` (ترخيص **MIT** يسمح بالاستخدام التجاري بدون إلزام بفتح الكود) للفحص واستخراج عدد الصفحات والتقسيم الآمن والدمج مع حفظ الملف الأصلي وسجل الإصدارات.
 - **محرك التسعير (`src/lib/pricing-engine.ts`)**: حسابات مالية دقيقة بأعداد صحيحة (بالقروش `*_piasters`) بدون `float/double`، وفصل كامل بين صفحات PDF والأوراق الفعلية (مثال: `101 صفحة وجهين = 51 ورقة`)، مع تثبيت لقطة التسعير داخل كل طلب.
@@ -39,8 +39,17 @@ data/
 
 ## أوامر التشغيل والاختبار
 ```bash
-npx drizzle-kit push
-npx tsx src/db/seed.ts
+npm ci
+npm run db:init
 npx tsx src/lib/pricing-engine.test.ts
 npm run build
 ```
+
+
+## نسخة Windows الجاهزة
+
+يفتح البرنامج كنافذة مستقلة ولا يحتاج تثبيت PostgreSQL أو Node.js أو الاتصال بالإنترنت. يبني GitHub Actions ملف `Algammal-Print-1.0.0-x64.exe` من صفحة **Actions → Build Windows EXE**؛ نزّل ملف **Algammal-Print-Windows** من Artifacts وفك ملف ZIP ثم شغّل EXE على Windows 10/11 بنواة 64 بت. قد يحذّر Windows SmartScreen لأن الملف غير موقّع رقمياً.
+
+عند أول تشغيل تُنشأ قاعدة بيانات محلية وبيانات تجريبية تلقائياً. تحفظ البيانات وملفات PDF في `%APPDATA%\algammal-print\data` (مجلد بيانات مستخدم Windows)، وليس داخل EXE؛ تحديث EXE لا يحذفها. للنسخ الاحتياطي الكامل أغلق البرنامج وانسخ المجلد كله إلى مكان آمن؛ النسخة الموجودة في شاشة النسخ الاحتياطي هي تصدير JSON جزئي ولا تشمل كل البيانات أو ملفات PDF. لا تنسخ قاعدة البيانات أثناء تشغيل البرنامج.
+
+الحسابات والبيانات الأولية **تجريبية**، ويجب تغيير كلمات المرور قبل الاستخدام الفعلي. التطبيق الحالي يفتح لوحة المدير تلقائياً في بعض الحالات، لذلك لا تعتبره نظام حماية لجهاز مشترك. قاعدة البيانات الجديدة مستقلة عن أي PostgreSQL قديمة ولا تنقل بياناتها تلقائياً. لتجهيز EXE محلياً على Windows: `npm ci` ثم `npm run desktop:dist`، والنتيجة داخل `dist`.

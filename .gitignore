@@ -1,0 +1,16 @@
+node_modules/
+.next/
+dist/
+desktop/init.cjs
+.tmp-test-data/
+data/database/
+data/documents/
+data/temp/
+data/exports/
+data/watch/
+data/backups/daily/
+*.tsbuildinfo
+.env*
+
+.tmp-desktop-test/
+next-env.d.ts
