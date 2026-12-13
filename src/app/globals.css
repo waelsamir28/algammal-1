@@ -1,0 +1,253 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-cairo), "Cairo", "Segoe UI", Tahoma, sans-serif;
+  --color-navy-950: #091326;
+  --color-navy-900: #0f1e3a;
+  --color-navy-800: #182b4f;
+  --color-navy-700: #223b6b;
+  --color-brand-blue: #2563eb;
+  --color-brand-orange: #f97316;
+  --color-canvas: #f4f7fb;
+}
+
+:root {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+html,
+body {
+  font-family: var(--font-cairo), "Cairo", "Segoe UI", Tahoma, sans-serif;
+  direction: rtl;
+  text-align: right;
+  overflow-x: hidden;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Windows 11 subtle Fluent scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.55);
+}
+
+/* Subtle digital bookshelf ledge */
+.shelf-ledge {
+  background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 60%, #94a3b8 100%);
+  box-shadow: 0 6px 14px -4px rgba(15, 30, 58, 0.18);
+}
+.dark .shelf-ledge {
+  background: linear-gradient(180deg, #243454 0%, #18243d 60%, #0f172a 100%);
+  box-shadow: 0 6px 14px -4px rgba(0, 0, 0, 0.5);
+}
+
+/* Clean input focus ring */
+.fluent-input {
+  @apply w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500;
+}
+
+.fluent-btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.fluent-btn-accent {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.fluent-btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700;
+}
+
+/* Splash screen animations */
+@keyframes splash-float {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-6px) scale(1.02);
+  }
+}
+
+@keyframes splash-ring-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes splash-orb-drift {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(24px, -18px) scale(1.08);
+  }
+}
+
+@keyframes splash-orb-drift-alt {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-22px, 20px) scale(1.1);
+  }
+}
+
+@keyframes splash-shimmer {
+  0% {
+    transform: translateX(140%);
+  }
+  100% {
+    transform: translateX(-140%);
+  }
+}
+
+@keyframes splash-stripes {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 40px 0;
+  }
+}
+
+@keyframes splash-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes splash-logo-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.78) translateY(10px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.03) translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.splash-logo-in {
+  animation: splash-logo-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.splash-float {
+  animation: splash-float 3.4s ease-in-out 0.65s infinite;
+}
+
+.splash-ring-spin {
+  animation: splash-ring-spin 7s linear infinite;
+}
+
+.splash-orb {
+  animation: splash-orb-drift 9s ease-in-out infinite;
+}
+
+.splash-orb-alt {
+  animation: splash-orb-drift-alt 11s ease-in-out infinite;
+}
+
+.splash-shimmer {
+  animation: splash-shimmer 1.45s ease-in-out infinite;
+}
+
+.splash-stripes {
+  background-image: linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.22) 25%,
+    transparent 25%,
+    transparent 50%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(255, 255, 255, 0.22) 75%,
+    transparent 75%,
+    transparent
+  );
+  background-size: 20px 20px;
+  animation: splash-stripes 0.9s linear infinite;
+}
+
+.splash-fade-up-1 {
+  animation: splash-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+
+.splash-fade-up-2 {
+  animation: splash-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
+}
+
+.splash-fade-up-3 {
+  animation: splash-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
+}
+
+.splash-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse at center, black 35%, transparent 80%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo-in,
+  .splash-float,
+  .splash-ring-spin,
+  .splash-orb,
+  .splash-orb-alt,
+  .splash-shimmer,
+  .splash-stripes,
+  .splash-fade-up-1,
+  .splash-fade-up-2,
+  .splash-fade-up-3 {
+    animation: none !important;
+  }
+}
+
+/* Print styles for ordinary sales invoices & account statements */
+@media print {
+  html {
+    font-size: 100% !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+}
