@@ -32,10 +32,12 @@ jobs:
           CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
           if (([bool]$env:CSC_LINK) -ne ([bool]$env:CSC_KEY_PASSWORD)) { throw 'Both signing secrets must be configured together.' }
-          npx electron-builder --win nsis --x64 2>&1 | Tee-Object -FilePath installer-build.log
-          if ($LASTEXITCODE -ne 0) {
-            Get-Content installer-build.log -Tail 20 | ForEach-Object { Write-Output "::error::$($_ -replace '%','%25' -replace '\r','%0D' -replace '\n','%0A')" }
-            exit $LASTEXITCODE
+          cmd /c "npx electron-builder --win nsis --x64 > installer-build.log 2>&1"
+          $buildExitCode = $LASTEXITCODE
+          Get-Content installer-build.log | Write-Output
+          if ($buildExitCode -ne 0) {
+            Get-Content installer-build.log -Tail 30 | ForEach-Object { Write-Output "::error::$($_ -replace '%','%25' -replace '\r','%0D' -replace '\n','%0A')" }
+            exit $buildExitCode
           }
           if ($env:CSC_LINK) {
             $installer = Get-ChildItem dist/*Setup*.exe | Select-Object -First 1
