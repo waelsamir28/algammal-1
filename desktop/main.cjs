@@ -59,7 +59,7 @@ async function start() {
   server.on('error', err => { if (!quitting) dialog.showErrorBox('Algammal Print', err.message); });
   server.on('exit', () => { if (!quitting) { dialog.showErrorBox('Algammal Print', `The local server stopped unexpectedly.\n${errorOutput}`); app.quit(); } });
   await waitForServer(port, server);
-  const win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  const win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true } });
   const origin = `http://127.0.0.1:${port}`;
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url) && !url.startsWith(origin + '/')) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (event, url) => { if (new URL(url).origin !== origin) event.preventDefault(); });

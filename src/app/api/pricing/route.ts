@@ -13,19 +13,24 @@ import { logActivity } from "@/lib/activity";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const [papers, rates, finishings, roundingRow, marginRow] = await Promise.all([
+  const [papers, rates, finishings, roundingRow, marginRow, unitRow] = await Promise.all([
     db.select().from(pricingPapers).orderBy(asc(pricingPapers.id)),
     db.select().from(pricingPrintRates).orderBy(asc(pricingPrintRates.id)),
     db.select().from(pricingFinishing).orderBy(asc(pricingFinishing.id)),
     db.select().from(settings).where(eq(settings.key, "rounding_step_piasters")).limit(1),
     db.select().from(settings).where(eq(settings.key, "default_profit_margin_percent")).limit(1),
+    db.select().from(settings).where(eq(settings.key, "book_pricing_unit")).limit(1),
   ]);
 
   return NextResponse.json({
-    papers,
-    rates,
-    finishings,
+    papers: papers.filter(p => p.isDefault).slice(0, 1),
+    rates: rates.filter(r => r.paperId === papers.find(p => p.isDefault)?.id),
+    finishings: ["cover", "wire"].flatMap(category => {
+      const row = finishings.find(f => f.category === category && f.isActive);
+      return row ? [{ ...row, name: category === "cover" ? "غلاف وتدبيس" : "تكعيب سلك" }] : [];
+    }),
     roundingStepPiasters: Number(roundingRow[0]?.value ?? 50),
+    priceReviewRequired: unitRow[0]?.value !== "sheet",
     defaultProfitMarginPercent: Number(marginRow[0]?.value ?? 35),
   });
 }
@@ -34,6 +39,11 @@ export async function PATCH(req: Request) {
   try {
     const user = await getCurrentUser();
     const body = await req.json();
+
+    if (body.kind === "confirm_sheet_prices") {
+      await db.insert(settings).values({ key: "book_pricing_unit", value: "sheet" }).onConflictDoUpdate({ target: settings.key, set: { value: "sheet", updatedAt: new Date() } });
+      return NextResponse.json({ ok: true });
+    }
 
     if (body.kind === "paper" && body.id) {
       const [row] = await db

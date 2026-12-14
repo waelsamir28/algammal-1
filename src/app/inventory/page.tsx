@@ -246,7 +246,7 @@ export default function InventoryPage() {
                           {it.currentQty} {it.unit}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-500 tabular-nums">{it.reorderLevel} {it.unit}</td>
+                      <td className="px-4 py-3 text-xs text-slate-500 tabular-nums"><button className="text-blue-600 underline" title="تعديل حد التنبيه" onClick={async () => { const input = prompt(`حد التنبيه للصنف ${it.name} (${it.unit})`, String(it.reorderLevel)); if (input === null) return; const n = Number(input); if (!input.trim() || !Number.isInteger(n) || n < 0) { toast("أدخل عدداً صحيحاً غير سالب", "error"); return; } const res = await fetch(`/api/inventory/${it.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reorderLevel: n }) }); if (res.ok) { toast("تم تحديث حد التنبيه"); load(); } else toast("تعذر تحديث حد التنبيه", "error"); }}>{it.reorderLevel} {it.unit} ✎</button></td>
                       <td className="px-4 py-3 text-xs text-slate-500">{it.supplierName || "—"}</td>
                       <td className="px-4 py-3">
                         <button

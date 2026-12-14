@@ -59,7 +59,7 @@ interface ExpenseRow {
 
 export default function FinancePage() {
   const { toast } = useToast();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
 
   const [from, setFrom] = useState(monthAgo);
@@ -128,6 +128,7 @@ export default function FinancePage() {
       {/* Toolbar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
+          <button className="fluent-btn-primary text-xs" onClick={() => { setFrom(today); setTo(today); }}>تقرير مبيعات اليوم</button>
           <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="fluent-input w-auto text-xs" />
           <span className="text-xs text-slate-400">إلى</span>
           <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="fluent-input w-auto text-xs" />
@@ -156,6 +157,7 @@ export default function FinancePage() {
         </div>
       </div>
 
+      {s && from === to && <Card className="p-4"><h3 className="font-bold">ملخص المبيعات اليومية — {from}</h3><p className="mt-2 text-sm">عدد الطلبات: {s.ordersCount} · إجمالي المبيعات: {formatEGP(s.totalSalesPiasters)} · المبالغ المحصلة: {formatEGP(s.collectedCashPiasters)}</p></Card>}
       {/* Accounting vs Cash Flow Separation */}
       {s && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

@@ -77,6 +77,7 @@ export default function SettingsPage() {
   const [papers, setPapers] = useState<Paper[]>([]);
   const [rates, setRates] = useState<Rate[]>([]);
   const [finishings, setFinishings] = useState<Finishing[]>([]);
+  const [priceReviewRequired, setPriceReviewRequired] = useState(false);
   const [backups, setBackups] = useState<BackupRow[]>([]);
   const [users, setUsers] = useState<UserRow[]>([]);
   const [logs, setLogs] = useState<LogRow[]>([]);
@@ -102,6 +103,7 @@ export default function SettingsPage() {
     setPapers(pData.papers || []);
     setRates(pData.rates || []);
     setFinishings(pData.finishings || []);
+    setPriceReviewRequired(!!pData.priceReviewRequired);
     setBackups((await bRes.json()).backups || []);
     setUsers((await uRes.json()).users || []);
     setLogs((await lRes.json()).logs || []);
@@ -208,7 +210,7 @@ export default function SettingsPage() {
         {(
           [
             { id: "general", label: "عام والمكتبة", icon: Settings },
-            { id: "pricing", label: "محرك التسعير", icon: Calculator },
+            { id: "pricing", label: "إعدادات الكتب والأسعار", icon: Calculator },
             { id: "backups", label: "النسخ الاحتياطي", icon: DatabaseBackup },
             { id: "users", label: "المستخدمون والصلاحيات", icon: Shield },
             { id: "logs", label: "سجل العمليات", icon: Activity },
@@ -298,70 +300,30 @@ export default function SettingsPage() {
             تعديل الأسعار هنا ينطبق على الطلبات الجديدة فقط. جميع الطلبات السابقة تحتفظ بلقطة التسعير المثبّتة وقت إنشائها.
           </div>
 
-          <Card className="overflow-hidden">
-            <div className="border-b border-slate-100 px-5 py-3 text-sm font-bold dark:border-slate-800">
-              أسعار الطباعة لكل صفحة (ج.م) حسب نوع الورق
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs">
-                <thead className="bg-slate-50 font-semibold text-slate-500 dark:bg-slate-900/60">
-                  <tr>
-                    <th className="px-4 py-2.5">الورق</th>
-                    <th className="px-4 py-2.5">الألوان</th>
-                    <th className="px-4 py-2.5">الوجه</th>
-                    <th className="px-4 py-2.5">تكلفة الصفحة (ج.م)</th>
-                    <th className="px-4 py-2.5">سعر البيع (ج.م)</th>
-                    <th className="px-4 py-2.5">حفظ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {rates.map((r) => {
-                    const paper = papers.find((p) => p.id === r.paperId);
-                    return (
-                      <RateRow key={r.id} rate={r} paperName={paper?.name || ""} onSave={updateRate} />
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+          {priceReviewRequired && <div className="rounded-xl border border-amber-400 bg-amber-50 p-4 text-sm text-amber-900">
+            تغيرت طريقة الحساب من الصفحة المطبوعة إلى الورقة الفعلية. راجع واحفظ الأسعار الأربعة بالأسفل ثم أكدها قبل أي بيع جديد. لن تتغير الفواتير القديمة.
+            <button className="fluent-btn-secondary mt-2" onClick={async () => { if (!confirm("هل راجعت أسعار الوجه والوجهين للألوان والأبيض والأسود لكل ورقة؟")) return; const r = await fetch("/api/pricing", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "confirm_sheet_prices" }) }); if (r.ok) setPriceReviewRequired(false); }}>أكدت مراجعة الأسعار</button>
+          </div>}
+          <Card className="p-5 space-y-4">
+            <h3 className="font-extrabold">أسعار الكتب</h3>
+            <p className="text-xs text-slate-500">سعر الطباعة يشمل الورق، ويحسب لكل ورقة فعلية. ضع سعراً لكل من الوجه والوجهين بالأبيض والأسود والألوان، بالجنيه لكل ورقة.</p>
+            {rates.filter(r => r.paperId === papers[0]?.id).map(r => (
+              <SimplePrice key={r.id} label={`${r.colorMode === "color" ? "ألوان" : "أبيض وأسود"} — ${r.sideMode === "single" ? "وجه واحد" : "وجهين"}`} value={r.pricePerPagePiasters} onSave={price => updateRate(r, price, "0")} />
+            ))}
+            {(["cover", "wire"] as const).map(category => {
+              const f = finishings.find(item => item.category === category);
+              return f ? <SimplePrice key={f.id} label={category === "cover" ? "غلاف وتدبيس" : "تكعيب سلك"} value={f.pricePiasters} onSave={price => updateFinishing(f, price, "0")} /> : null;
+            })}
           </Card>
-
-          <Card className="overflow-hidden">
-            <div className="border-b border-slate-100 px-5 py-3 text-sm font-bold dark:border-slate-800">
-              أسعار التشطيب والتجليد (لكل نسخة)
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs">
-                <thead className="bg-slate-50 font-semibold text-slate-500 dark:bg-slate-900/60">
-                  <tr>
-                    <th className="px-4 py-2.5">الخدمة</th>
-                    <th className="px-4 py-2.5">التكلفة (ج.م)</th>
-                    <th className="px-4 py-2.5">سعر البيع (ج.م)</th>
-                    <th className="px-4 py-2.5">حفظ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {finishings.map((f) => (
-                    <FinishingRow key={f.id} item={f} onSave={updateFinishing} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-
-          <Card className="p-5">
-            <h4 className="mb-2 text-sm font-bold">أنواع الورق المسجلة</h4>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {papers.map((p) => (
-                <div key={p.id} className="flex items-center justify-between rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-700">
-                  <div>
-                    <div className="font-bold">{p.name}</div>
-                    <div className="text-slate-400">مقاس {p.size} · هالك {(p.wastePercentBps / 100).toFixed(1)}%</div>
-                  </div>
-                  <div className="font-bold text-blue-600 tabular-nums">{formatEGP(p.sheetCostPiasters)} / ورقة</div>
-                </div>
-              ))}
-            </div>
+          <Card className="p-5 space-y-2">
+            <h3 className="font-bold">تفريغ المكتبة الحالية</h3>
+            <p className="text-xs text-slate-500">يحذف كل سجلات الكتب وأجزائها من المكتبة؛ لا يحذف ملفات PDF من القرص أو الفواتير السابقة. خذ نسخة احتياطية قبل المتابعة.</p>
+            <button className="fluent-btn-secondary text-red-600" onClick={async () => {
+              if (!confirm("هل تريد حذف جميع الكتب وأجزائها من المكتبة؟ لا يمكن التراجع عن ذلك.")) return;
+              const res = await fetch("/api/books/clear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: "DELETE_ALL_BOOKS" }) });
+              const data = await res.json();
+              toast(res.ok ? `تم حذف ${data.deleted} كتاب` : data.error || "تعذر تفريغ المكتبة", res.ok ? "success" : "error");
+            }}>حذف كل الكتب من المكتبة</button>
           </Card>
         </div>
       )}
@@ -563,4 +525,9 @@ function FinishingRow({
       </td>
     </tr>
   );
+}
+
+function SimplePrice({ label, value, onSave }: { label: string; value: number; onSave: (value: string) => void }) {
+  const [price, setPrice] = useState((value / 100).toFixed(2));
+  return <div className="flex flex-wrap items-center gap-3"><label className="w-40 text-sm font-bold">{label}</label><input type="number" min="0" step="0.01" value={price} onChange={e => setPrice(e.target.value)} className="fluent-input w-32" /><button className="fluent-btn-secondary" onClick={() => onSave(price)}>حفظ</button></div>;
 }

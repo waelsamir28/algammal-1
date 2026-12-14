@@ -48,7 +48,7 @@ export async function POST(req: Request) {
 
       // Security: only scan folders under DATA_ROOT
       const resolved = path.resolve(folder.folderPath);
-      if (!resolved.startsWith(DATA_ROOT)) {
+      if (path.relative(DATA_ROOT, resolved).startsWith("..") || path.isAbsolute(path.relative(DATA_ROOT, resolved))) {
         return NextResponse.json({ error: "المسار خارج نطاق مجلد البيانات المسموح" }, { status: 400 });
       }
 

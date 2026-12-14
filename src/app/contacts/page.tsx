@@ -32,7 +32,7 @@ interface Supplier {
 
 export default function ContactsPage() {
   const { toast } = useToast();
-  const [tab, setTab] = useState<"customers" | "suppliers">("customers");
+  const [tab, setTab] = useState<"customers" | "suppliers">("suppliers");
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,11 +56,7 @@ export default function ContactsPage() {
 
   const load = async () => {
     setLoading(true);
-    const [cRes, sRes] = await Promise.all([
-      fetch("/api/customers", { cache: "no-store" }),
-      fetch("/api/suppliers", { cache: "no-store" }),
-    ]);
-    setCustomers((await cRes.json()).customers || []);
+    const sRes = await fetch("/api/suppliers", { cache: "no-store" });
     setSuppliers((await sRes.json()).suppliers || []);
     setLoading(false);
   };
@@ -157,13 +153,6 @@ export default function ContactsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900">
-          <button
-            onClick={() => setTab("customers")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold ${tab === "customers" ? "bg-blue-600 text-white" : "text-slate-600 dark:text-slate-300"}`}
-          >
-            <Users className="h-4 w-4" />
-            العملاء ({customers.length})
-          </button>
           <button
             onClick={() => setTab("suppliers")}
             className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold ${tab === "suppliers" ? "bg-blue-600 text-white" : "text-slate-600 dark:text-slate-300"}`}

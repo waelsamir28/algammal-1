@@ -87,7 +87,19 @@ function LibraryContent() {
   // Modals
   const [addOpen, setAddOpen] = useState(searchParams.get("new") === "1");
   const [taxOpen, setTaxOpen] = useState(false);
+  const [prefColor, setPrefColor] = useState("bw");
+  const [prefSide, setPrefSide] = useState("duplex");
+  const [partCopies, setPartCopies] = useState<Record<number, number>>({});
   const [selectedBook, setSelectedBook] = useState<BookItem | null>(null);
+  useEffect(() => {
+    if (!selectedBook) return;
+    let active = true;
+    setPrefColor("bw"); setPrefSide("duplex"); setPartCopies({});
+    fetch(`/api/books/${selectedBook.id}/preferences`).then(r => r.json()).then(data => {
+      if (active) { setPrefColor(data.preferences?.colorMode || "bw"); setPrefSide(data.preferences?.sideMode || "duplex"); }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [selectedBook?.id]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   // Add book form
@@ -100,6 +112,14 @@ function LibraryContent() {
   const [formDesc, setFormDesc] = useState("");
   const [formCover, setFormCover] = useState(DEFAULT_COVERS[0]);
   const [formFile, setFormFile] = useState<File | null>(null);
+  const [coverPdf, setCoverPdf] = useState<File | null>(null);
+  const [localPreview, setLocalPreview] = useState<string | null>(null);
+  const [importParts, setImportParts] = useState<{ title: string; startPage: string; endPage: string; includeCover: boolean }[]>([]);
+  useEffect(() => {
+    if (!formFile) { setLocalPreview(null); return; }
+    const url = URL.createObjectURL(formFile); setLocalPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [formFile]);
   const [inspectedPages, setInspectedPages] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -171,11 +191,12 @@ function LibraryContent() {
       if (formStage) fd.append("stageId", formStage);
       if (formGrade) fd.append("gradeId", formGrade);
       if (formSubject) fd.append("subjectId", formSubject);
-      if (formTeacher) fd.append("teacherId", formTeacher);
       if (formAuthor) fd.append("author", formAuthor);
       if (formDesc) fd.append("description", formDesc);
       fd.append("coverUrl", formCover);
       if (formFile) fd.append("pdf", formFile);
+      if (coverPdf) fd.append("coverPdf", coverPdf);
+      fd.append("parts", JSON.stringify(importParts));
 
       const res = await fetch("/api/books", { method: "POST", body: fd });
       const data = await res.json();
@@ -187,6 +208,8 @@ function LibraryContent() {
       setAddOpen(false);
       setFormTitle("");
       setFormFile(null);
+      setCoverPdf(null);
+      setImportParts([]);
       setInspectedPages(null);
       setFormDesc("");
       setFormAuthor("");
@@ -209,7 +232,7 @@ function LibraryContent() {
     }
   };
 
-  const addToBasket = async (bookId: number, partId?: number) => {
+  const addToBasket = async (bookId: number, partId?: number, quantity = 1) => {
     let targetBasketId = baskets[0]?.id;
     if (!targetBasketId) {
       const cRes = await fetch("/api/baskets", {
@@ -225,7 +248,7 @@ function LibraryContent() {
     const res = await fetch(`/api/baskets/${targetBasketId}/items`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bookId, partId: partId ?? null, quantity: 1 }),
+      body: JSON.stringify({ bookId, partId: partId ?? null, quantity }),
     });
     if (res.ok) {
       toast(`تمت الإضافة إلى ${baskets[0]?.label || "السلة"}`);
@@ -284,7 +307,7 @@ function LibraryContent() {
             المكتبة الرقمية للكتب والمذكرات
           </h2>
           <p className="text-xs text-slate-500">
-            {books.length} كتاب ومذكرة · تنظيم حسب المرحلة والصف والمادة والمدرس
+            {books.length} كتاب ومذكرة · تنظيم حسب المرحلة والصف والمادة
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -327,12 +350,6 @@ function LibraryContent() {
             <option value="">كل المواد</option>
             {taxonomy.subjects.map((s) => (
               <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </select>
-          <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} className="fluent-input">
-            <option value="">كل المدرسين</option>
-            {taxonomy.teachers.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
             ))}
           </select>
         </div>
@@ -440,7 +457,7 @@ function LibraryContent() {
                       <div className="absolute inset-x-0 bottom-0 p-3 text-white">
                         <div className="line-clamp-2 text-xs font-bold leading-snug">{b.title}</div>
                         <div className="mt-1 truncate text-[10px] text-slate-300">
-                          {b.teacherName || b.subjectName || "—"}
+                          {b.subjectName || "—"}
                         </div>
                       </div>
                     </div>
@@ -513,7 +530,7 @@ function LibraryContent() {
                 >
                   {b.title}
                 </h3>
-                <p className="mt-1 text-xs text-slate-500">{b.teacherName || b.author || "—"}</p>
+                <p className="mt-1 text-xs text-slate-500">{b.author || "—"}</p>
                 <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                   <span className="text-[11px] text-slate-400 tabular-nums">
                     {b.partsCount} أجزاء · {b.usageCount} طلب
@@ -548,7 +565,7 @@ function LibraryContent() {
                   <th className="px-4 py-3">الكتاب / المذكرة</th>
                   <th className="px-4 py-3">المرحلة والصف</th>
                   <th className="px-4 py-3">المادة</th>
-                  <th className="px-4 py-3">المدرس</th>
+
                   <th className="px-4 py-3">الصفحات</th>
                   <th className="px-4 py-3">الأجزاء</th>
                   <th className="px-4 py-3">إجراءات</th>
@@ -568,7 +585,7 @@ function LibraryContent() {
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-500">{b.gradeName || b.stageName || "—"}</td>
                     <td className="px-4 py-3 text-xs">{b.subjectName || "—"}</td>
-                    <td className="px-4 py-3 text-xs">{b.teacherName || "—"}</td>
+
                     <td className="px-4 py-3 font-bold tabular-nums">{b.pageCount}</td>
                     <td className="px-4 py-3 tabular-nums">{b.partsCount}</td>
                     <td className="px-4 py-3">
@@ -631,9 +648,9 @@ function LibraryContent() {
                     <div className="font-bold">{selectedBook.gradeName || selectedBook.stageName || "—"}</div>
                   </div>
                   <div className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800">
-                    <span className="text-slate-400">المادة / المدرس:</span>
+                    <span className="text-slate-400">المادة:</span>
                     <div className="font-bold">
-                      {selectedBook.subjectName || "—"} · {selectedBook.teacherName || "—"}
+                      {selectedBook.subjectName || "—"}
                     </div>
                   </div>
                   <div className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800">
@@ -679,6 +696,14 @@ function LibraryContent() {
               </div>
             </div>
 
+            <div className="rounded-xl border p-3 space-y-2">
+              <div className="text-sm font-bold">إعدادات الطباعة المفضلة للكتاب وأجزائه</div>
+              <div className="flex flex-wrap gap-2">
+                <select value={prefColor} onChange={e => setPrefColor(e.target.value)} className="fluent-input w-auto"><option value="bw">أبيض وأسود</option><option value="color">ألوان</option></select>
+                <select value={prefSide} onChange={e => setPrefSide(e.target.value)} className="fluent-input w-auto"><option value="single">وجه واحد</option><option value="duplex">وجهين</option></select>
+                <button type="button" className="fluent-btn-secondary" onClick={async () => { const res = await fetch(`/api/books/${selectedBook.id}/preferences`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ colorMode: prefColor, sideMode: prefSide }) }); toast(res.ok ? "تم حفظ إعدادات الكتاب للمرات القادمة" : "تعذر الحفظ", res.ok ? "success" : "error"); }}>حفظ الإعدادات</button>
+              </div>
+            </div>
             <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
               <h4 className="mb-2 text-xs font-bold text-slate-700 dark:text-slate-200">
                 أجزاء الكتاب ({selectedBook.parts.length})
@@ -707,8 +732,9 @@ function LibraryContent() {
                             معاينة
                           </button>
                         )}
+                        <label className="text-[11px]">النسخ <input type="number" min={1} value={partCopies[p.id] || 1} onChange={e => setPartCopies(old => ({ ...old, [p.id]: Math.max(1, Number(e.target.value) || 1) }))} className="fluent-input inline-block w-16 py-1" /></label>
                         <button
-                          onClick={() => addToBasket(selectedBook.id, p.id)}
+                          onClick={() => addToBasket(selectedBook.id, p.id, partCopies[p.id] || 1)}
                           className="fluent-btn-accent px-2.5 py-1 text-[11px]"
                         >
                           + للسلة
@@ -731,11 +757,12 @@ function LibraryContent() {
       </Modal>
 
       {/* Add Book Modal */}
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="إضافة كتاب / استيراد ملف PDF" maxWidth="max-w-2xl">
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="استيراد كتاب وتقسيمه" maxWidth="max-w-4xl">
         <form onSubmit={handleAddBook} className="space-y-4">
           <div className="rounded-xl border-2 border-dashed border-blue-300 bg-blue-50/50 p-4 text-center dark:border-blue-800 dark:bg-blue-950/20">
             <input
               type="file"
+              required
               accept="application/pdf,.pdf"
               onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
               className="mx-auto block text-xs file:ml-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-blue-700"
@@ -745,6 +772,21 @@ function LibraryContent() {
                 ✓ تم التحقق من الملف — عدد الصفحات المستخرج تلقائياً: {inspectedPages} صفحة
               </div>
             )}
+          </div>
+
+          {localPreview && <iframe src={localPreview} className="h-[45vh] w-full rounded-lg border" title="معاينة الكتاب" />}
+          <div className="space-y-2 rounded-xl border p-3">
+            <label className="block text-sm font-bold">غلاف PDF اختياري (يوضع أول الكتاب)</label>
+            <input type="file" accept="application/pdf,.pdf" onChange={e => setCoverPdf(e.target.files?.[0] || null)} className="text-xs" />
+            <p className="text-xs text-slate-500">أرقام التقسيم تخص الملف الأصلي بدون الغلاف؛ اختر لكل جزء هل تضيف الغلاف أوله.</p>
+            {importParts.map((part, i) => <div key={i} className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2 dark:bg-slate-800">
+              <input className="fluent-input" placeholder="اسم الجزء" value={part.title} onChange={e => setImportParts(old => old.map((p, n) => n === i ? { ...p, title: e.target.value } : p))} required />
+              <button type="button" className="fluent-btn-secondary" onClick={() => setImportParts(old => old.filter((_, n) => n !== i))}>حذف الجزء</button>
+              <input className="fluent-input" type="number" min="1" max={inspectedPages || undefined} placeholder="من صفحة" value={part.startPage} onChange={e => setImportParts(old => old.map((p, n) => n === i ? { ...p, startPage: e.target.value } : p))} required />
+              <input className="fluent-input" type="number" min="1" max={inspectedPages || undefined} placeholder="إلى صفحة" value={part.endPage} onChange={e => setImportParts(old => old.map((p, n) => n === i ? { ...p, endPage: e.target.value } : p))} required />
+              <label className="col-span-2 text-xs"><input type="checkbox" disabled={!coverPdf} checked={part.includeCover && !!coverPdf} onChange={e => setImportParts(old => old.map((p, n) => n === i ? { ...p, includeCover: e.target.checked } : p))} /> إضافة الغلاف لهذا الجزء</label>
+            </div>)}
+            <button type="button" className="fluent-btn-secondary" onClick={() => setImportParts(old => [...old, { title: "", startPage: "1", endPage: String(inspectedPages || 1), includeCover: false }])}>إضافة جزء</button>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -781,15 +823,6 @@ function LibraryContent() {
                 ))}
               </select>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold">المدرس</label>
-              <select value={formTeacher} onChange={(e) => setFormTeacher(e.target.value)} className="fluent-input">
-                <option value="">— اختر —</option>
-                {taxonomy.teachers.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </select>
-            </div>
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-semibold">المؤلف (اختياري)</label>
               <input value={formAuthor} onChange={(e) => setFormAuthor(e.target.value)} className="fluent-input" />
@@ -797,24 +830,6 @@ function LibraryContent() {
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-semibold">الوصف والملاحظات</label>
               <textarea value={formDesc} onChange={(e) => setFormDesc(e.target.value)} rows={2} className="fluent-input" />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold">صورة الغلاف</label>
-              <div className="flex flex-wrap gap-2">
-                {DEFAULT_COVERS.map((c) => (
-                  <button
-                    type="button"
-                    key={c}
-                    onClick={() => setFormCover(c)}
-                    className={clsx(
-                      "h-14 w-11 overflow-hidden rounded-lg border-2 transition",
-                      formCover === c ? "border-orange-500 ring-2 ring-orange-500/30" : "border-transparent opacity-70 hover:opacity-100"
-                    )}
-                  >
-                    <img src={c} alt="" className="h-full w-full object-cover" />
-                  </button>
-                ))}
-              </div>
             </div>
           </div>
 
@@ -830,14 +845,13 @@ function LibraryContent() {
       </Modal>
 
       {/* Taxonomy Modal */}
-      <Modal open={taxOpen} onClose={() => setTaxOpen(false)} title="إدارة المراحل والصفوف والمواد والمدرسين">
+      <Modal open={taxOpen} onClose={() => setTaxOpen(false)} title="إدارة المراحل والصفوف والمواد">
         <form onSubmit={handleAddTaxonomy} className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
             <select value={taxType} onChange={(e) => setTaxType(e.target.value as typeof taxType)} className="fluent-input">
               <option value="stage">مرحلة تعليمية</option>
               <option value="grade">صف دراسي</option>
               <option value="subject">مادة دراسية</option>
-              <option value="teacher">مدرس</option>
             </select>
             {taxType === "grade" && (
               <select value={taxStageId} onChange={(e) => setTaxStageId(e.target.value)} className="fluent-input" required>
@@ -867,14 +881,6 @@ function LibraryContent() {
             <div className="flex flex-wrap gap-1">
               {taxonomy.subjects.map((s) => (
                 <span key={s.id} className="rounded-md bg-white px-2 py-0.5 shadow-2xs dark:bg-slate-900">{s.name}</span>
-              ))}
-            </div>
-          </div>
-          <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
-            <div className="mb-1.5 font-bold text-slate-500">المدرسون ({taxonomy.teachers.length})</div>
-            <div className="flex flex-wrap gap-1">
-              {taxonomy.teachers.map((t) => (
-                <span key={t.id} className="rounded-md bg-white px-2 py-0.5 shadow-2xs dark:bg-slate-900">{t.name}</span>
               ))}
             </div>
           </div>

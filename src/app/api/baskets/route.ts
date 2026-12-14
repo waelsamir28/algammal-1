@@ -39,9 +39,6 @@ export async function POST(req: Request) {
       .insert(baskets)
       .values({
         label,
-        customerId: Number(body.customerId || 0) || null,
-        customerName: body.customerName ? String(body.customerName).trim() : null,
-        customerPhone: body.customerPhone ? String(body.customerPhone).trim() : null,
         notes: body.notes ? String(body.notes).trim() : null,
         createdBy: user?.id ?? null,
       })

@@ -12,7 +12,7 @@ import {
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
-import { saveOriginalPdf } from "@/lib/pdf-engine";
+import { saveOriginalPdf, splitPdfRange, mergePdfFiles } from "@/lib/pdf-engine";
 import { DEFAULT_COVERS } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
@@ -125,6 +125,7 @@ export async function POST(req: Request) {
     let pdfPath: string | null = null;
     let pageCount = 0;
     let fileSizeBytes = 0;
+    let preparedParts: { title: string; startPage: number; endPage: number; pageCount: number; pdfPath: string; sortOrder: number }[] = [];
 
     if (contentType.includes("multipart/form-data")) {
       const form = await req.formData();
@@ -149,6 +150,29 @@ export async function POST(req: Request) {
         pdfPath = saved.relPath;
         pageCount = saved.pageCount;
         fileSizeBytes = saved.sizeBytes;
+        const cover = form.get("coverPdf");
+        let coverPath: string | null = null;
+        if (cover instanceof File && cover.size) {
+          if (!cover.name.toLowerCase().endsWith(".pdf")) throw new Error("الغلاف يجب أن يكون ملف PDF");
+          coverPath = (await saveOriginalPdf(new Uint8Array(await cover.arrayBuffer()), cover.name)).relPath;
+        }
+        const rawParts: unknown = JSON.parse(String(form.get("parts") || "[]"));
+        if (!Array.isArray(rawParts) || rawParts.length > 100) throw new Error("بيانات الأجزاء غير صحيحة");
+        for (const [index, part] of rawParts.entries()) {
+          const title = String(part.title || "").trim();
+          const startPage = Number(part.startPage), endPage = Number(part.endPage);
+          if (!title || !Number.isInteger(startPage) || !Number.isInteger(endPage) || startPage < 1 || endPage < startPage || endPage > saved.pageCount) throw new Error("راجع أسماء الأجزاء وأرقام الصفحات");
+          if (part.includeCover && !coverPath) throw new Error("اختر ملف غلاف قبل إضافته إلى جزء");
+          const split = await splitPdfRange(saved.relPath, startPage, endPage, `part-${index}`);
+          const result = part.includeCover && coverPath ? await mergePdfFiles([coverPath, split.relPath], `part-${index}`) : split;
+          preparedParts.push({ title, startPage, endPage, pageCount: result.pageCount, pdfPath: result.relPath, sortOrder: index + 1 });
+        }
+        if (coverPath) {
+          const combined = await mergePdfFiles([coverPath, saved.relPath], "book-with-cover");
+          pdfPath = combined.relPath;
+          pageCount = combined.pageCount;
+          fileSizeBytes = combined.sizeBytes;
+        }
       }
     } else {
       const body = await req.json();
@@ -190,6 +214,9 @@ export async function POST(req: Request) {
       })
       .returning();
 
+    if (preparedParts.length) {
+      await db.insert(bookParts).values(preparedParts.map(part => ({ ...part, bookId: created.id })));
+    }
     if (pdfPath) {
       await db.insert(fileVersions).values({
         bookId: created.id,

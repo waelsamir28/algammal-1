@@ -77,6 +77,7 @@ export default function BasketPage() {
   const [rates, setRates] = useState<PrintRateConfig[]>([]);
   const [finishings, setFinishings] = useState<FinishingConfig[]>([]);
   const [roundingStep, setRoundingStep] = useState<number>(50);
+  const [priceReviewRequired, setPriceReviewRequired] = useState(false);
 
   // Add item picker
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -92,19 +93,18 @@ export default function BasketPage() {
   const [custPhone, setCustPhone] = useState("");
   const [custId, setCustId] = useState<number | null>(null);
   const [checkingOut, setCheckingOut] = useState(false);
+  const [invoicePreview, setInvoicePreview] = useState(false);
 
   const loadAll = async () => {
     setLoading(true);
-    const [bRes, pRes, bkRes, cRes] = await Promise.all([
+    const [bRes, pRes, bkRes] = await Promise.all([
       fetch("/api/baskets", { cache: "no-store" }),
       fetch("/api/pricing", { cache: "no-store" }),
       fetch("/api/books", { cache: "no-store" }),
-      fetch("/api/customers", { cache: "no-store" }),
     ]);
     const bData = await bRes.json();
     const pData = await pRes.json();
     const bkData = await bkRes.json();
-    const cData = await cRes.json();
 
     const list: Basket[] = bData.baskets || [];
     setBaskets(list);
@@ -112,8 +112,8 @@ export default function BasketPage() {
     setRates(pData.rates || []);
     setFinishings(pData.finishings || []);
     setRoundingStep(pData.roundingStepPiasters || 50);
+    setPriceReviewRequired(!!pData.priceReviewRequired);
     setBooks(bkData.books || []);
-    setCustomers(cData.customers || []);
 
     if (list.length > 0) {
       const next = activeId && list.some((b) => b.id === activeId) ? activeId : list[0].id;
@@ -159,7 +159,7 @@ export default function BasketPage() {
           paperId: paper.id,
           colorMode,
           sideMode,
-          pricePerPagePiasters: 50,
+          pricePerPagePiasters: 0,
           costPerPagePiasters: 12,
         };
       let fIds: number[] = [];
@@ -183,12 +183,12 @@ export default function BasketPage() {
   }, [activeBasket, papers, rates, finishings, defaultPaper, discountEgp, roundingStep]);
 
   const createBasket = async () => {
-    const label = prompt("اسم الطالب أو السلة:", `سلة طالب #${baskets.length + 1}`);
+    const label = `سلة #${baskets.length + 1}`;
     if (!label) return;
     const res = await fetch("/api/baskets", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ label: label.trim(), customerName: label.replace(/^سلة[:\s]*/, "").trim() }),
+      body: JSON.stringify({ label }),
     });
     const data = await res.json();
     if (res.ok) {
@@ -249,10 +249,6 @@ export default function BasketPage() {
 
   const handleCheckout = async () => {
     if (!activeBasket || !pricing) return;
-    if (!custName.trim()) {
-      toast("يرجى إدخال اسم العميل أو الطالب", "error");
-      return;
-    }
     setCheckingOut(true);
     try {
       const paidPiasters =
@@ -266,14 +262,12 @@ export default function BasketPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          customerId: custId,
-          customerName: custName.trim(),
-          customerPhone: custPhone.trim(),
-          saveCustomer: !custId,
+          customerName: "بيع نقدي",
+          saveCustomer: false,
           discountPiasters: parseEGPToPiasters(discountEgp),
           roundingStepPiasters: roundingStep,
-          paidPiasters,
-          paymentMethod,
+          paidPiasters: pricing.totalPiasters,
+          paymentMethod: "cash",
           deliveryDate: deliveryDate || null,
           createPrintJobs: true,
         }),
@@ -341,7 +335,7 @@ export default function BasketPage() {
         <EmptyState
           icon={ShoppingBasket}
           title="لا توجد سلال مفتوحة"
-          description="افتح سلة جديدة لكل طالب أو عميل لتجميع المذكرات والأجزاء دون خلط الطلبات."
+          description="افتح سلة لتجميع الكتب والأجزاء في عملية بيع نقدية."
           action={
             <button onClick={createBasket} className="fluent-btn-primary">
               <Plus className="h-4 w-4" />
@@ -428,27 +422,10 @@ export default function BasketPage() {
                               className="fluent-input py-1.5 text-xs tabular-nums"
                             />
                           </div>
-                          <div className="sm:col-span-2">
-                            <label className="mb-0.5 block text-[10px] font-semibold text-slate-500">نوع الورق</label>
-                            <select
-                              value={it.paperId || defaultPaper?.id || ""}
-                              onChange={(e) => updateItem(it.id, { paperId: Number(e.target.value) })}
-                              className="fluent-input py-1.5 text-xs"
-                            >
-                              {papers.map((p) => (
-                                <option key={p.id} value={p.id}>{p.name}</option>
-                              ))}
-                            </select>
-                          </div>
                           <div>
                             <label className="mb-0.5 block text-[10px] font-semibold text-slate-500">الألوان</label>
-                            <select
-                              value={it.colorMode}
-                              onChange={(e) => updateItem(it.id, { colorMode: e.target.value })}
-                              className="fluent-input py-1.5 text-xs"
-                            >
-                              <option value="bw">أبيض وأسود</option>
-                              <option value="color">ملون</option>
+                            <select value={it.colorMode} onChange={e => updateItem(it.id, { colorMode: e.target.value })} className="fluent-input py-1.5 text-xs">
+                              <option value="bw">أبيض وأسود</option><option value="color">ألوان</option>
                             </select>
                           </div>
                           <div>
@@ -474,7 +451,7 @@ export default function BasketPage() {
                                 key={f.id}
                                 type="button"
                                 onClick={() => {
-                                  const next = active ? fIds.filter((x) => x !== f.id) : [...fIds, f.id];
+                                  const next = active ? [] : [f.id];
                                   updateItem(it.id, { finishingIds: next });
                                 }}
                                 className={clsx(
@@ -526,75 +503,9 @@ export default function BasketPage() {
                   </div>
 
                   {/* Cost Breakdown (Internal) */}
-                  <div className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900/60">
-                    <div className="mb-1 flex items-center gap-1 text-[11px] font-bold text-slate-500">
-                      <FileSpreadsheet className="h-3.5 w-3.5" />
-                      تفصيل التكلفة التقديرية (داخلي)
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">تكلفة الورق:</span>
-                      <span className="font-semibold tabular-nums">{formatEGP(pricing.paperCostPiasters)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">نسبة الهالك:</span>
-                      <span className="font-semibold tabular-nums">{formatEGP(pricing.wasteCostPiasters)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">تكلفة الطباعة (حبر):</span>
-                      <span className="font-semibold tabular-nums">{formatEGP(pricing.printCostPiasters)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">تكلفة التشطيب:</span>
-                      <span className="font-semibold tabular-nums">{formatEGP(pricing.finishingCostPiasters)}</span>
-                    </div>
-                    <div className="flex justify-between border-t border-slate-200 pt-1.5 font-bold dark:border-slate-700">
-                      <span>إجمالي التكلفة:</span>
-                      <span className="tabular-nums">{formatEGP(pricing.totalCostPiasters)}</span>
-                    </div>
-                    <div className="flex justify-between font-bold text-emerald-600 dark:text-emerald-400">
-                      <span>صافي الربح المتوقع:</span>
-                      <span className="tabular-nums">{formatEGP(pricing.profitPiasters)}</span>
-                    </div>
-                  </div>
-
                   {/* Customer & Discount & Rounding */}
                   <div className="space-y-2.5 text-xs">
-                    <div>
-                      <label className="mb-1 block font-semibold">اختيار عميل مسجل</label>
-                      <select
-                        value={custId || ""}
-                        onChange={(e) => {
-                          const id = Number(e.target.value) || null;
-                          setCustId(id);
-                          const found = customers.find((c) => c.id === id);
-                          if (found) {
-                            setCustName(found.name);
-                            setCustPhone(found.phone || "");
-                          }
-                        }}
-                        className="fluent-input py-1.5 text-xs"
-                      >
-                        <option value="">— عميل جديد / نقدي —</option>
-                        {customers.map((c) => (
-                          <option key={c.id} value={c.id}>{c.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        value={custName}
-                        onChange={(e) => setCustName(e.target.value)}
-                        placeholder="اسم العميل *"
-                        className="fluent-input py-1.5 text-xs"
-                      />
-                      <input
-                        value={custPhone}
-                        onChange={(e) => setCustPhone(e.target.value)}
-                        placeholder="رقم الهاتف"
-                        className="fluent-input py-1.5 text-xs tabular-nums"
-                        dir="ltr"
-                      />
-                    </div>
+                    <div className="rounded-lg bg-emerald-50 p-2 text-emerald-700">بيع نقدي كامل بدون تسجيل بيانات المشتري</div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="mb-0.5 block text-[10px] font-semibold text-slate-500">الخصم (ج.م)</label>
@@ -619,33 +530,6 @@ export default function BasketPage() {
                           <option value={100}>أقرب 1.00 ج.م</option>
                           <option value={1}>بدون تقريب</option>
                         </select>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="mb-0.5 block text-[10px] font-semibold text-slate-500">طريقة الدفع</label>
-                        <select
-                          value={paymentMethod}
-                          onChange={(e) => setPaymentMethod(e.target.value)}
-                          className="fluent-input py-1.5 text-xs"
-                        >
-                          <option value="cash">نقدي (كامل)</option>
-                          <option value="partial">دفع جزئي</option>
-                          <option value="credit">آجل</option>
-                          <option value="transfer">تحويل / محفظة</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="mb-0.5 block text-[10px] font-semibold text-slate-500">المدفوع الآن (ج.م)</label>
-                        <input
-                          type="number"
-                          step="0.5"
-                          min={0}
-                          value={paidEgp}
-                          onChange={(e) => setPaidEgp(e.target.value)}
-                          placeholder={paymentMethod === "credit" ? "0.00" : (pricing.totalPiasters / 100).toFixed(2)}
-                          className="fluent-input py-1.5 text-xs tabular-nums"
-                        />
                       </div>
                     </div>
                     <div>
@@ -683,13 +567,14 @@ export default function BasketPage() {
                     </div>
                   </div>
 
+                  {priceReviewRequired && <div className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">راجع أسعار الورقة وأكدها في إعدادات الكتب قبل البيع. الأسعار المعروضة تقديرية حتى المراجعة.</div>}
                   <button
-                    onClick={handleCheckout}
-                    disabled={checkingOut || activeBasket.items.length === 0}
+                    onClick={() => setInvoicePreview(true)}
+                    disabled={checkingOut || priceReviewRequired || activeBasket.items.length === 0}
                     className="fluent-btn-accent w-full py-3 text-sm"
                   >
                     <CheckCircle2 className="h-4.5 w-4.5" />
-                    {checkingOut ? "جاري حفظ الطلب والفاتورة..." : "حفظ كطلب وإصدار فاتورة بيع"}
+                    {checkingOut ? "جاري حفظ الطلب والفاتورة..." : "معاينة الفاتورة قبل الحفظ"}
                   </button>
                 </>
               )}
@@ -699,6 +584,15 @@ export default function BasketPage() {
       )}
 
       {/* Add Book/Part Picker Modal */}
+      <Modal open={invoicePreview} onClose={() => setInvoicePreview(false)} title="معاينة الفاتورة قبل الحفظ" maxWidth="max-w-2xl">
+        {activeBasket && pricing && <div className="space-y-4">
+          <p className="text-xs text-amber-700">هذه معاينة تقديرية وليست فاتورة محفوظة. يتم تأكيد السعر عند الحفظ.</p>
+          <div className="space-y-2">{activeBasket.items.map((item, index) => <div key={item.id} className="flex justify-between gap-2 border-b pb-2 text-sm"><span>{item.titleSnapshot} — {item.quantity} نسخة — {pricing.items[index]?.totalSheets} ورقة</span><strong>{formatEGP(pricing.items[index]?.lineTotalPiasters || 0)}</strong></div>)}</div>
+          <div className="flex justify-between font-bold"><span>الإجمالي بعد الخصم والتقريب</span><span>{formatEGP(pricing.totalPiasters)}</span></div>
+          <p className="text-xs">الدفع نقدي كامل</p>
+          <div className="flex justify-end gap-2"><button className="fluent-btn-secondary" onClick={() => setInvoicePreview(false)}>رجوع للتعديل</button><button className="fluent-btn-primary" disabled={checkingOut} onClick={handleCheckout}>{checkingOut ? "جاري الحفظ..." : "تأكيد البيع وإصدار الفاتورة"}</button></div>
+        </div>}
+      </Modal>
       <Modal open={pickerOpen} onClose={() => setPickerOpen(false)} title="إضافة كتاب أو جزء أو عمل مخصص" maxWidth="max-w-2xl">
         <div className="space-y-4">
           {/* Quick custom job */}

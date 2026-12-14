@@ -106,6 +106,17 @@ export default function PrintCenterPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const searchPrinters = async () => {
+    const res = await fetch("/api/printers");
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || "تعذر البحث عن الطابعات", "error"); return; }
+    const found: string[] = data.printers || [];
+    setPrinters(found);
+    if (found[0]) setNewPrinter(found[0]);
+    await fetch("/api/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ printers_list: JSON.stringify(found), default_printer: found[0] || "" }) });
+    toast(found.length ? `تم العثور على ${found.length} طابعة` : "لم يتم العثور على طابعات");
+  };
+
   const updateStatus = async (job: PrintJob, status: string, extra?: Record<string, unknown>) => {
     const res = await fetch(`/api/print-jobs/${job.id}`, {
       method: "PATCH",
@@ -116,8 +127,10 @@ export default function PrintCenterPage() {
       toast(`تم تحديث حالة المهمة ${job.jobNumber} إلى «${PRINT_STATUS_META[status]?.label}»`);
       load();
     } else {
-      toast("تعذر تحديث حالة الطباعة", "error");
+      const data = await res.json();
+      toast(data.error || "تعذر تحديث حالة الطباعة", "error");
     }
+    return res.ok;
   };
 
   const handleOpenInFoxit = async (job: PrintJob) => {
@@ -154,12 +167,11 @@ export default function PrintCenterPage() {
   const handleManualConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!confirmJob) return;
-    await updateStatus(confirmJob, "completed", {
+    const ok = await updateStatus(confirmJob, "completed", {
       confirmedManually: true,
       statusNote: confirmNote || "تم التأكيد اليدوي لخروج الورق واكتمال الطباعة",
-      consumeInventoryItemId: consumeItemId ? Number(consumeItemId) : null,
-      consumeQty: Number(consumeQty) || 0,
     });
+    if (!ok) return;
     setConfirmJob(null);
     setConfirmNote("");
     setConsumeQty("0");
@@ -186,6 +198,7 @@ export default function PrintCenterPage() {
         </div>
       </div>
 
+      <a href="/print-test" className="fluent-btn-secondary inline-flex text-xs">صفحة اختبار الطابعة</a>
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
@@ -343,6 +356,7 @@ export default function PrintCenterPage() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold">الطابعة</label>
+            <button type="button" onClick={searchPrinters} className="fluent-btn-secondary mb-2 text-xs">بحث عن طابعات Windows</button>
             <select value={newPrinter} onChange={(e) => setNewPrinter(e.target.value)} className="fluent-input">
               {printers.map((p) => (
                 <option key={p} value={p}>{p}</option>
@@ -400,25 +414,7 @@ export default function PrintCenterPage() {
           <p className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
             بالضغط على تأكيد، تقرّ بأن الورق ({confirmJob?.estimatedSheets} ورقة تقديرية) قد خرج فعلياً من الطابعة وبجودة سليمة. لن تتغير حالة الطلب تلقائياً حفاظاً على فصل الدورات.
           </p>
-          <div>
-            <label className="mb-1 block text-xs font-semibold">خصم استهلاك ورق من المخزون (اختياري)</label>
-            <div className="grid grid-cols-3 gap-2">
-              <select value={consumeItemId} onChange={(e) => setConsumeItemId(e.target.value)} className="fluent-input col-span-2 text-xs">
-                <option value="">— بدون خصم الآن —</option>
-                {papersInv.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name} (متاح: {p.currentQty} {p.unit})</option>
-                ))}
-              </select>
-              <input
-                type="number"
-                min={0}
-                value={consumeQty}
-                onChange={(e) => setConsumeQty(e.target.value)}
-                placeholder="الكمية"
-                className="fluent-input text-xs tabular-nums"
-              />
-            </div>
-          </div>
+          <p className="text-xs text-slate-600">سيتم خصم {confirmJob?.estimatedSheets} ورقة تلقائياً من الصنف الأساسي PAPER مرة واحدة فقط، ولن تخصم الأغلفة أو السلك.</p>
           <div>
             <label className="mb-1 block text-xs font-semibold">ملاحظة التأكيد</label>
             <input value={confirmNote} onChange={(e) => setConfirmNote(e.target.value)} placeholder="مثال: تمت الطباعة بنجاح على ريكو 6002" className="fluent-input" />

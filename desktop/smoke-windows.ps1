@@ -23,6 +23,9 @@ try {
   $body = @{ username = 'admin'; password = 'admin123' } | ConvertTo-Json
   $login = Invoke-RestMethod 'http://127.0.0.1:43877/api/auth/login' -Method Post -ContentType 'application/json' -Body $body
   if ($login.user.username -ne 'admin') { throw 'Packaged server failed its login check.' }
+  $env:TEST_BASE_URL = 'http://127.0.0.1:43877'
+  node tests/desktop-flow.cjs
+  if ($LASTEXITCODE -ne 0) { throw 'Packaged server failed the sales and inventory integration test.' }
 } finally {
   if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force }
 }

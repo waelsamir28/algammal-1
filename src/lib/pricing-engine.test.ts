@@ -45,9 +45,9 @@ const item = calculateItemPricing({
 
 assert.equal(item.sheetsPerCopy, 51);
 assert.equal(item.paperCostPiasters, 51 * 30); // 1530 piasters
-assert.equal(item.printSalePiasters, 101 * 45); // 4545 piasters
+assert.equal(item.printSalePiasters, 51 * 45); // physical sheets
 assert.equal(item.finishingSalePiasters, 2000); // 20.00 EGP
-assert.equal(item.lineTotalPiasters, 6545); // 65.45 EGP
+assert.equal(item.lineTotalPiasters, 4295); // 42.95 EGP
 assert.ok(Number.isInteger(item.lineCostPiasters), "All costs must be exact integers (piasters)");
 
 const basket = calculateBasketPricing(
@@ -55,7 +55,7 @@ const basket = calculateBasketPricing(
   0,
   50
 );
-assert.equal(basket.totalPiasters, 6550, "Rounded to nearest 0.50 EGP = 65.50");
+assert.equal(basket.totalPiasters, 4300, "Rounded to nearest 0.50 EGP = 43.00");
 assert.equal(basket.totalSheets, 51);
 
 console.log("✅ All Pricing Engine & Money integer-piaster tests passed!");

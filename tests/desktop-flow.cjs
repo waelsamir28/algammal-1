@@ -1,0 +1,17 @@
+const assert=require('assert'); const { PDFDocument }=require('pdf-lib');
+// Run against an isolated, freshly seeded local test server.
+const base=process.env.TEST_BASE_URL || 'http://127.0.0.1:3000';
+async function req(path,body,method='POST'){const r=await fetch(base+path,body instanceof FormData?{method,body}:{method,headers:{'content-type':'application/json'},body:JSON.stringify(body)});const d=await r.json();return {r,d};}
+async function get(path){const r=await fetch(base+path);return r.json();}
+(async()=>{
+ let cfg=await get('/api/pricing'); assert.equal(cfg.rates.length,4); for(const rate of cfg.rates){const price=rate.colorMode==='color'&&rate.sideMode==='duplex'?200:100;assert((await req('/api/pricing',{kind:'rate',id:rate.id,pricePerPagePiasters:price,costPerPagePiasters:0},'PATCH')).r.ok)}
+ const doc=await PDFDocument.create();for(let i=0;i<5;i++)doc.addPage(); const cover=await PDFDocument.create();cover.addPage(); const fd=new FormData();fd.set('title','كتاب اختبار');fd.set('pdf',new Blob([await doc.save()],{type:'application/pdf'}),'book.pdf');fd.set('coverPdf',new Blob([await cover.save()],{type:'application/pdf'}),'cover.pdf');fd.set('parts',JSON.stringify([{title:'الجزء الأول',startPage:1,endPage:3,includeCover:false}])); const b=await req('/api/books',fd); if(!b.r.ok)throw Error(JSON.stringify(b.d)); const id=b.d.book.id;
+ assert((await req(`/api/books/${id}/preferences`,{colorMode:'color',sideMode:'duplex'},'PUT')).r.ok); const book=(await get('/api/books')).books.find(b=>b.id===id); assert.equal(book.parts.length,1);
+ const basket=(await req('/api/baskets',{label:'سلة'})).d.basket;const item=await req(`/api/baskets/${basket.id}/items`,{bookId:id,partId:book.parts[0].id,quantity:2});assert.equal(item.d.item.colorMode,'color');assert.equal(item.d.item.sideMode,'duplex');assert.equal(item.d.item.quantity,2);
+ const checkout=await req(`/api/baskets/${basket.id}/checkout`,{});if(!checkout.r.ok) throw Error(JSON.stringify(checkout.d));assert.equal(checkout.d.order.totalPiasters,800);assert.equal(checkout.d.order.paidPiasters,800);assert.equal(checkout.d.order.totalSheets,4);
+ const paper=(await get('/api/inventory')).items.find(x=>x.code==='PAPER');assert(paper);assert((await req(`/api/inventory/${paper.id}/movements`,{movementType:'purchase',quantity:20})).r.ok);
+ const jobs=(await get('/api/print-jobs')).jobs;const job=jobs.find(j=>j.orderId===checkout.d.order.id);assert.equal(job.estimatedSheets,4);
+ const [first,second]=await Promise.all([req(`/api/print-jobs/${job.id}`,{status:'completed',confirmedManually:true},'PATCH'),req(`/api/print-jobs/${job.id}`,{status:'completed',confirmedManually:true},'PATCH')]);if(!first.r.ok)throw Error(JSON.stringify(first.d));assert(second.r.ok);const inv=await get('/api/inventory'); assert.equal(inv.items.find(x=>x.code==='PAPER').currentQty,16); assert.equal(inv.movements.filter(x=>x.referenceId===job.jobNumber).length,1);
+ const other=await req('/api/print-jobs',{fileTitle:'كبير',pageCount:100,copies:2,sideMode:'single'});const fail=await req(`/api/print-jobs/${other.d.job.id}`,{status:'completed',confirmedManually:true},'PATCH');assert.equal(fail.r.status,400);assert.equal((await get('/api/inventory')).items.find(x=>x.code==='PAPER').currentQty,16);
+ console.log('PASS import, per-book preferences, duplex color per sheet, cash checkout, stock deduction once, rollback on insufficient stock');
+})().catch(e=>{console.error(e);process.exit(1)});

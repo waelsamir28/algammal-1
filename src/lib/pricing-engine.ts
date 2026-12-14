@@ -113,9 +113,10 @@ export function calculateItemPricing(input: PricingItemInput): PricingItemResult
   const paperCostPiasters = totalSheets * input.paper.sheetCostPiasters;
   const wasteCostPiasters = applyBps(paperCostPiasters, input.paper.wastePercentBps);
 
-  // Printing cost & sale are calculated per printed page/impression (excluding blank pages from ink)
+  // Sale price includes paper and is charged per physical sheet for either side mode.
+  // The legacy database field retains its name to preserve existing data.
   const printCostPiasters = totalPages * input.rate.costPerPagePiasters;
-  const printSalePiasters = totalPages * input.rate.pricePerPagePiasters;
+  const printSalePiasters = totalSheets * input.rate.pricePerPagePiasters;
 
   // Finishing is applied per copy
   const finishingCostPerCopy = input.finishings.reduce((acc, f) => acc + f.costPiasters, 0);

@@ -17,7 +17,7 @@ export async function GET() {
     stages: allStages,
     grades: allGrades,
     subjects: allSubjects,
-    teachers: allTeachers,
+    teachers: [],
   });
 }
 
@@ -25,13 +25,7 @@ const createSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("stage"), name: z.string().min(2) }),
   z.object({ type: z.literal("grade"), name: z.string().min(2), stageId: z.number().int().positive() }),
   z.object({ type: z.literal("subject"), name: z.string().min(2) }),
-  z.object({
-    type: z.literal("teacher"),
-    name: z.string().min(2),
-    phone: z.string().optional(),
-    subjectId: z.number().int().positive().nullable().optional(),
-    notes: z.string().optional(),
-  }),
+
 ]);
 
 export async function POST(req: Request) {
@@ -57,16 +51,7 @@ export async function POST(req: Request) {
       const [row] = await db.insert(subjects).values({ name: d.name.trim() }).returning();
       return NextResponse.json(row, { status: 201 });
     }
-    const [row] = await db
-      .insert(teachers)
-      .values({
-        name: d.name.trim(),
-        phone: d.phone?.trim() || null,
-        subjectId: d.subjectId ?? null,
-        notes: d.notes?.trim() || null,
-      })
-      .returning();
-    return NextResponse.json(row, { status: 201 });
+    return NextResponse.json({ error: "نوع غير مدعوم" }, { status: 400 });
   } catch (err) {
     console.error("Taxonomy POST error:", err);
     return NextResponse.json({ error: "تعذر إضافة العنصر (قد يكون مكرراً)" }, { status: 400 });

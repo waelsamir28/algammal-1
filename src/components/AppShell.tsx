@@ -44,7 +44,7 @@ const NAV_ITEMS = [
   { href: "/print-center", label: "مركز الطباعة", icon: Printer },
   { href: "/orders", label: "الطلبات والفواتير", icon: ReceiptText },
   { href: "/inventory", label: "المخزون", icon: Boxes },
-  { href: "/contacts", label: "العملاء والموردون", icon: Users },
+  { href: "/contacts", label: "الموردون", icon: Users },
   { href: "/finance", label: "المالية والتقارير", icon: BarChart3 },
   { href: "/settings", label: "الإعدادات والنسخ", icon: Settings },
 ];
@@ -332,7 +332,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="بحث سريع في الكتب، الطلبات، العملاء..."
+              placeholder="بحث سريع في الكتب والطلبات..."
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-9 pl-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
             {results && (
@@ -377,25 +377,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           >
                             <span className="font-semibold text-blue-600 tabular-nums">{o.orderNumber}</span>
                             <span className="truncate text-xs text-slate-500">{o.customerName}</span>
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                    {results.customers.length > 0 && (
-                      <div>
-                        <div className="px-2 py-1 text-[11px] font-bold text-slate-400">العملاء</div>
-                        {results.customers.map((c) => (
-                          <Link
-                            key={c.id}
-                            href="/contacts"
-                            onClick={() => {
-                              setResults(null);
-                              setQuery("");
-                            }}
-                            className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
-                          >
-                            <span>{c.name}</span>
-                            <span className="text-xs text-slate-400 tabular-nums">{c.phone || ""}</span>
                           </Link>
                         ))}
                       </div>

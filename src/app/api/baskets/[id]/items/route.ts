@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { basketItems, baskets, bookParts, books, pricingPapers } from "@/db/schema";
+import { basketItems, baskets, bookParts, books, pricingPapers, settings } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
 export async function POST(
@@ -12,7 +12,7 @@ export async function POST(
     const basketId = Number(id);
     const body = await req.json();
 
-    const bookId = Number(body.bookId || 0) || null;
+    let bookId = Number(body.bookId || 0) || null;
     const partId = Number(body.partId || 0) || null;
     let titleSnapshot = String(body.titleSnapshot || "").trim();
     let pageCount = Math.max(1, Math.trunc(Number(body.pageCount || 0)));
@@ -20,6 +20,7 @@ export async function POST(
     if (partId) {
       const [part] = await db.select().from(bookParts).where(eq(bookParts.id, partId)).limit(1);
       if (part) {
+        bookId = part.bookId;
         const [book] = await db.select().from(books).where(eq(books.id, part.bookId)).limit(1);
         titleSnapshot = book ? `${book.title} — ${part.title}` : part.title;
         pageCount = part.pageCount;
@@ -46,6 +47,11 @@ export async function POST(
       paperId = defPaper?.id ?? null;
     }
 
+    let preferences: { colorMode?: string; sideMode?: string } = {};
+    if (bookId) {
+      const [pref] = await db.select().from(settings).where(eq(settings.key, `book_print_${bookId}`));
+      try { preferences = pref ? JSON.parse(pref.value) : {}; } catch { preferences = {}; }
+    }
     const [item] = await db
       .insert(basketItems)
       .values({
@@ -57,8 +63,8 @@ export async function POST(
         blankPages: Math.max(0, Math.trunc(Number(body.blankPages || 0))),
         quantity: Math.max(1, Math.trunc(Number(body.quantity || 1))),
         paperId,
-        colorMode: body.colorMode === "color" ? "color" : "bw",
-        sideMode: body.sideMode === "single" ? "single" : "duplex",
+        colorMode: (body.colorMode ?? preferences.colorMode) === "color" ? "color" : "bw",
+        sideMode: (body.sideMode ?? preferences.sideMode) === "single" ? "single" : "duplex",
         finishingIdsJson: JSON.stringify(Array.isArray(body.finishingIds) ? body.finishingIds.map(Number) : []),
       })
       .returning();

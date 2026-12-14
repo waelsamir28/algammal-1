@@ -47,13 +47,16 @@ export async function POST(
       return NextResponse.json({ error: "السلة فارغة، أضف كتاباً أو جزءاً أولاً" }, { status: 400 });
     }
 
-    const [papers, rates, finishings, roundingRow, printerRow] = await Promise.all([
+    const [papers, rates, finishings, roundingRow, printerRow, unitRow] = await Promise.all([
       db.select().from(pricingPapers),
       db.select().from(pricingPrintRates),
       db.select().from(pricingFinishing),
       db.select().from(settings).where(eq(settings.key, "rounding_step_piasters")).limit(1),
       db.select().from(settings).where(eq(settings.key, "default_printer")).limit(1),
+      db.select().from(settings).where(eq(settings.key, "book_pricing_unit")).limit(1),
     ]);
+
+    if (unitRow[0]?.value !== "sheet") return NextResponse.json({ error: "راجع أسعار الطباعة لكل ورقة وأكّدها من إعدادات الكتب قبل البيع" }, { status: 400 });
 
     const defaultPaper = papers.find((p) => p.isDefault) ?? papers[0];
     if (!defaultPaper) {
@@ -67,7 +70,7 @@ export async function POST(
     );
 
     const pricingInputs: PricingItemInput[] = items.map((it) => {
-      const paper = papers.find((p) => p.id === it.paperId) ?? defaultPaper;
+      const paper = defaultPaper;
       const colorMode = (it.colorMode === "color" ? "color" : "bw") as ColorMode;
       const sideMode = (it.sideMode === "single" ? "single" : "duplex") as SideMode;
       const rate =
@@ -77,7 +80,7 @@ export async function POST(
           paperId: paper.id,
           colorMode,
           sideMode,
-          pricePerPagePiasters: 50,
+          pricePerPagePiasters: 0,
           costPerPagePiasters: 12,
         };
       let fIds: number[] = [];
@@ -86,7 +89,13 @@ export async function POST(
       } catch {
         fIds = [];
       }
-      const chosenFinishings = finishings.filter((f) => fIds.includes(f.id));
+      const available = ["cover", "wire"].flatMap(category => {
+        const f = finishings.find(row => row.category === category && row.isActive);
+        return f ? [f] : [];
+      });
+      const chosenFinishings = available.filter(f => fIds.includes(f.id)).map(f => ({ ...f, name: f.category === "cover" ? "غلاف وتدبيس" : "تكعيب سلك" }));
+      if (fIds.length !== chosenFinishings.length || chosenFinishings.length > 1) throw new Error("اختر غلاف وتدبيس أو تكعيب سلك فقط");
+      if (rate.pricePerPagePiasters <= 0) throw new Error("اضبط سعر الطباعة في إعدادات الكتب أولاً");
       return {
         pageCount: it.pageCount,
         blankPages: it.blankPages,
@@ -107,28 +116,17 @@ export async function POST(
 
     const summary = calculateBasketPricing(pricingInputs, discountPiasters, roundingStep);
 
-    const customerName = String(body.customerName || basket.customerName || "عميل نقدي").trim();
-    const customerPhone = String(body.customerPhone || basket.customerPhone || "").trim() || null;
-    let customerId = Number(body.customerId || basket.customerId || 0) || null;
-    const paidPiasters = Math.min(
-      summary.totalPiasters,
-      Math.max(0, Math.trunc(Number(body.paidPiasters || 0)))
-    );
-    const paymentMethod = String(body.paymentMethod || (paidPiasters >= summary.totalPiasters ? "cash" : paidPiasters > 0 ? "partial" : "credit"));
+    const customerName = "بيع نقدي";
+    const customerPhone = null;
+    const customerId = null;
+    const paidPiasters = summary.totalPiasters;
+    const paymentMethod = "cash";
     const deliveryDate = body.deliveryDate ? new Date(body.deliveryDate) : null;
     const notes = body.notes ? String(body.notes).trim() : basket.notes;
     const createPrintJobs = body.createPrintJobs !== false;
-    const defaultPrinter = printerRow[0]?.value || "Ricoh MP 6002 (أبيض وأسود - إنتاج)";
+    const defaultPrinter = printerRow[0]?.value || "لم يتم تحديد طابعة";
 
     const result = await db.transaction(async (tx) => {
-      if (!customerId && body.saveCustomer && customerName !== "عميل نقدي") {
-        const [newCust] = await tx
-          .insert(customers)
-          .values({ name: customerName, phone: customerPhone })
-          .returning();
-        customerId = newCust.id;
-      }
-
       const orderNumber = await nextSequenceNumber(tx, "order", "ORD", 1000);
       const invoiceNumber = await nextSequenceNumber(tx, "invoice", "INV", 1000);
       const remainingPiasters = summary.totalPiasters - paidPiasters;
@@ -281,6 +279,6 @@ export async function POST(
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
     console.error("Checkout error:", err);
-    return NextResponse.json({ error: "تعذر إتمام حفظ الطلب" }, { status: 500 });
+    return NextResponse.json({ error: err instanceof Error ? err.message : "تعذر إتمام حفظ الطلب" }, { status: 400 });
   }
 }

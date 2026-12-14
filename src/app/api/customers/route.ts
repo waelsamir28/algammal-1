@@ -49,22 +49,6 @@ export async function GET(req: Request) {
   });
 }
 
-export async function POST(req: Request) {
-  try {
-    const body = await req.json();
-    const name = String(body.name || "").trim();
-    if (name.length < 2) return NextResponse.json({ error: "اسم العميل مطلوب" }, { status: 400 });
-    const [row] = await db
-      .insert(customers)
-      .values({
-        name,
-        phone: body.phone ? String(body.phone).trim() : null,
-        address: body.address ? String(body.address).trim() : null,
-        notes: body.notes ? String(body.notes).trim() : null,
-      })
-      .returning();
-    return NextResponse.json({ customer: row }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "تعذر إضافة العميل" }, { status: 400 });
-  }
+export async function POST() {
+  return NextResponse.json({ error: "تسجيل العملاء غير متاح؛ المبيعات نقدية بدون أسماء" }, { status: 410 });
 }

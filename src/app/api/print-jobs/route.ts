@@ -44,11 +44,11 @@ export async function GET() {
     db.select().from(settings).where(eq(settings.key, "foxit_reader_path")).limit(1),
   ]);
 
-  let printers = DEFAULT_PRINTERS;
+  let printers: string[] = [];
   if (printersRow[0]?.value) {
     try {
       const parsed = JSON.parse(printersRow[0].value);
-      if (Array.isArray(parsed) && parsed.length > 0) printers = parsed;
+      if (Array.isArray(parsed)) printers = parsed;
     } catch {
       // ignore
     }

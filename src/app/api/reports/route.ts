@@ -25,7 +25,8 @@ export async function GET(req: Request) {
     const reportType = url.searchParams.get("type") || "summary";
 
     const from = fromStr ? new Date(fromStr + "T00:00:00") : new Date(Date.now() - 30 * 86400000);
-    const to = toStr ? new Date(toStr + "T23:59:59") : new Date();
+    const to = toStr ? new Date(toStr + "T00:00:00") : new Date();
+    if (toStr) to.setDate(to.getDate() + 1);
 
     const [allOrders, allItems, allPayments, allExpenses, allInv, allJobs, allBooks, allSupTx] =
       await Promise.all([
@@ -41,7 +42,7 @@ export async function GET(req: Request) {
 
     const inRange = (d: Date | string) => {
       const t = new Date(d).getTime();
-      return t >= from.getTime() && t <= to.getTime();
+      return t >= from.getTime() && (toStr ? t < to.getTime() : t <= to.getTime());
     };
 
     const rangedOrders = allOrders.filter((o) => inRange(o.createdAt) && o.status !== "cancelled");
@@ -179,7 +180,7 @@ export async function GET(req: Request) {
     }
 
     return NextResponse.json({
-      range: { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) },
+      range: { from: fromStr || from.toISOString().slice(0, 10), to: toStr || to.toISOString().slice(0, 10) },
       summary: {
         ordersCount: rangedOrders.length,
         totalSalesPiasters,

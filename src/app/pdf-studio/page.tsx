@@ -246,6 +246,16 @@ function PdfStudioContent() {
     }
   };
 
+  const addWatchFolder = async () => {
+    const folderName = prompt("اسم المجلد الجديد داخل مجلد مراقبة البرنامج (بالإنجليزية والأرقام):");
+    if (!folderName) return;
+    const res = await fetch("/api/pdf/watch-folders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folderName, autoImport: false }) });
+    const data = await res.json();
+    if (!res.ok) { toast(data.error || "تعذرت إضافة المجلد", "error"); return; }
+    toast("تم إنشاء مجلد المراقبة؛ ضع ملفات PDF فيه ثم اضغط فحص واستيراد الآن");
+    loadWatchFolders();
+  };
+
   const handleScanFolder = async (folderId: number) => {
     setScanningId(folderId);
     try {
@@ -636,11 +646,12 @@ function PdfStudioContent() {
         <Card className="p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold">مجلدات المراقبة التلقائية (Watch Folders)</h3>
+              <h3 className="text-sm font-bold">مجلدات الاستيراد</h3>
               <p className="text-xs text-slate-500">
-                فحص المجلدات المحددة واستيراد ملفات PDF الجديدة تلقائياً مع استخراج عدد الصفحات
+                ضع ملفات PDF في المجلد ثم اضغط فحص واستيراد الآن. تُنقل الملفات المستوردة من المجلد إلى مكتبة البرنامج.
               </p>
             </div>
+            <button onClick={addWatchFolder} className="fluent-btn-primary text-xs">إضافة مجلد</button>
             <button onClick={loadWatchFolders} className="fluent-btn-secondary text-xs">
               <RefreshCw className="h-3.5 w-3.5" />
               تحديث القائمة
