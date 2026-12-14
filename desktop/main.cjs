@@ -61,7 +61,17 @@ async function start() {
   await waitForServer(port, server);
   const win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true } });
   const origin = `http://127.0.0.1:${port}`;
-  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url) && !url.startsWith(origin + '/')) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsed = new URL(url);
+      // Permit only our own PDF viewer in a sandboxed child window.
+      if (parsed.origin === origin && parsed.pathname === '/api/files') {
+        return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true } } };
+      }
+      if (['http:', 'https:'].includes(parsed.protocol) && parsed.origin !== origin) shell.openExternal(url);
+    } catch { /* Invalid URL: deny. */ }
+    return { action: 'deny' };
+  });
   win.webContents.on('will-navigate', (event, url) => { if (new URL(url).origin !== origin) event.preventDefault(); });
   await win.loadURL(origin);
 }
